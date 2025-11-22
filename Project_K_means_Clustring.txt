@@ -1,0 +1,210 @@
+IMPLEMENTING AND ANALYSING K-MEANS CLUSTERING FROM SCRATCH
+
+Clustering:It is a unsupervise learning technique and Group the
+similar data together
+K-means Clustering:It devide the dataset into k cluster where each
+data point belongs to the cluster with the nearest centroid.used in
+customer segmentation,grouping similar document.
+
+GENERATE A SYNTHETIC 2D DATASET USING sklearn.datasets.make_blobs
+
+#import necessary libraries
+import numpy as np
+from sklearn.datasets import make_blobs
+import matplotlib.pyplot as plt
+
+# Parameters
+n_samples = 400  # total number of points
+n_features = 2   # number of dimensions
+n_clusters = 4   # number of clusters
+
+# Generate synthetic dataset
+X, y = make_blobs(n_samples=n_samples,
+                  n_features=n_features,
+                  centers=n_clusters,
+                  cluster_std=1.0,  # controls spread of clusters
+                  random_state=42)
+
+# Visualize the dataset
+plt.figure(figsize=(8,6))
+plt.scatter(X[:,0], X[:,1], s=50)
+plt.title("Synthetic Dataset with 4 Clusters")
+plt.xlabel("Feature 1")
+plt.ylabel("Feature 2")
+plt.show()
+
+Here We generate synthetic 2D dataset using make_blobs with 400 points,4
+clusters and 2 features and visuvalize the dataset
+
+IMPLEMENTING K MEANS ALGORITHM FROM SCRATCH USING NUMPY
+
+class KMeansScratch:
+    def __init__(self, n_clusters=3, max_iters=100, tol=1e-4, random_state=None):
+        self.n_clusters = n_clusters
+        self.max_iters = max_iters
+        self.tol = tol
+        self.random_state = random_state
+
+    def fit(self, X):
+        if self.random_state:
+            np.random.seed(self.random_state)
+
+        #Initialize centroids randomly
+        random_idx = np.random.choice(len(X), self.n_clusters, replace=False)
+        self.centroids = X[random_idx]
+
+        for iteration in range(self.max_iters):
+
+            # Compute distances to centroids
+            distances = np.linalg.norm(X[:, None] - self.centroids, axis=2)
+
+            # Assign each point to the nearest centroid
+            self.labels = np.argmin(distances, axis=1)
+
+            # Recalculate centroids
+            new_centroids = np.array([
+                X[self.labels == k].mean(axis=0)
+                for k in range(self.n_clusters)
+            ])
+
+            # Check convergence
+            shift = np.linalg.norm(new_centroids - self.centroids)
+
+            if shift < self.tol:
+                break
+            self.centroids = new_centroids
+        return self
+
+    def predict(self, X):
+        distances = np.linalg.norm(X[:, None] - self.centroids, axis=2)
+        return np.argmin(distances, axis=1)
+
+    def compute_wcss(self, X):
+    #Compute Within-Cluster Sum of Squares
+        return sum(
+            np.sum((X[self.labels == k] - self.centroids[k]) ** 2)
+            for k in range(self.n_clusters)
+        )
+
+K means implementation process
+
+1.Random Initialization: Randomly choose centroids from dataset
+
+2.Distance Computation:Calculate theEuclidean distances using a
+vectorized norm
+
+3.Cluster Assignment:Each point assigned to nearest centroid
+
+4.Centroid Recalculation:New centroids calculated as the mean of all
+points assigned to each cluster.
+
+APPLY IMPLEMENTED K MEANS ALGORTITHM TO GENERATE DATASET
+AND CALCULATE WCSS
+
+wcss = []
+K_values = range(2, 9)
+
+for k in K_values:
+    kmeans = KMeansScratch(n_clusters=k, random_state=42)
+    kmeans.fit(X)
+    wcss.append(kmeans.compute_wcss(X))
+
+WCSS (Within-Cluster Sum of Squares):It measure the compact of
+cluster.The decreasing WCSS values indicate that increasing K value.
+
+DETERMINATION OF OPTIMAL K USING ELBOW METHOD
+
+plt.plot(K_values, wcss, marker='o')
+plt.xlabel("Number of clusters (K)")
+plt.ylabel("WCSS")
+plt.title("Elbow Method to Determine Optimal K")
+plt.grid(True)
+plt.show()
+
+Find optimal K value: The WCSS curve drops steeply from K=2 to K=4 and
+flattens afterthat,it indicating that the elbow point is 4.optimal k
+value is 4.
+optimal K value(4) matches the known number of cluster(ground truth 4)
+
+RUN K-MEAN ALGORITHM AND VISUVALIZATION
+
+optimal_k = 4   # Determined from Elbow plot
+
+kmeans_final = KMeansScratch(n_clusters=optimal_k, random_state=42)
+kmeans_final.fit(X)
+labels = kmeans_final.labels
+centroids = kmeans_final.centroids
+
+# Scatter plot with colored clusters
+plt.scatter(X[:, 0], X[:, 1], c=labels, s=30, cmap="viridis")
+plt.scatter(centroids[:, 0], centroids[:, 1], c="red", s=200, marker="X")
+plt.title(f"K-Means Clustering Result (K = {optimal_k})")
+plt.show()
+
+The scatter plot displays the 2D dataset, where each data point is
+colored according to its assigned cluster label (0 to 3).
+the cluster colours are purple, yellow, green, blue
+Cluster boundaries appear naturally separated form four clearly
+defined groups.The centroids are marked with red X markers at the center of each
+cluster.
+
+Observed from scatterplot:
+
+Cluster 1 shown in the lower-left region.
+
+Cluster 2 shown the upper-left region.
+
+Cluster 3 is shown in the lower-right region.
+
+Cluster 4 shown in the upper-right region.
+
+The centroids lie near the centers of these four dense
+regions it confirm that the K-Means algorithm converged successfully.
+the plot shows well-separated clusters with compact shape,
+consistent with the WCSS elbow
+
+SILHOUTTE SCORE
+
+def silhouette_score_scratch(X, labels):
+    unique_labels = np.unique(labels)
+    n = len(X)
+
+    # Precompute distance matrix for speed
+    dist_matrix = np.linalg.norm(X[:, None] - X[None, :], axis=2)
+
+    sil_scores = np.zeros(n)
+
+    for i in range(n):
+        same_cluster = labels == labels[i]
+        other_clusters = labels != labels[i]
+
+        # Compute a(i): average intra-cluster distance
+        a_i = np.mean(dist_matrix[i, same_cluster][dist_matrix[i, same_cluster] != 0])
+
+        # Compute b(i): smallest mean distance to other clusters
+        b_i = np.inf
+        for c in unique_labels:
+            if c == labels[i]:
+                continue
+            cluster_mask = labels == c
+            b_i = min(b_i, np.mean(dist_matrix[i, cluster_mask]))
+
+        # Silhouette value
+        sil_scores[i] = (b_i - a_i) / max(a_i, b_i)
+
+    return np.mean(sil_scores)
+
+score = silhouette_score_scratch(X, labels)
+print("Silhouette Score:", score)
+
+Silhouette Score: 0.7935062634483045
+
+silhoutte score is 0.7935 indicate this is a good clustering and
+algorithm predicted well.
+
+FINAL CONCLUSION
+The algorithm provide a clear understanding of unsupervised learning and
+practical clustering analysis.The Elbow Method correctly identified the
+optimal cluster and matched the ground truth and the Silhouette Score
+confirmed well-separated and cohesive clusters.
+
